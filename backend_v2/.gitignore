@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+uploads/
+sample_media/voice/generated/
+# downloaded by fetch_media.py
+sample_media/images/*
+sample_media/sounds/*
+sample_media/videos/*
+!sample_media/*/.gitkeep

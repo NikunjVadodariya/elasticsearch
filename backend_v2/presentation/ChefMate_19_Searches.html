@@ -1,0 +1,120 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ChefMate: 19 searches</title><style>
+@page{size:10in 5.625in;margin:0}*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Calibri,Carlito,"Helvetica Neue",Arial,sans-serif;color:#10243E}
+.slide{width:10in;height:5.625in;position:relative;overflow:hidden;background:#fff;page-break-after:always}
+.dark{background:#10243E;color:#fff;display:flex;flex-direction:column;justify-content:center;padding:0 .8in}
+h1{font:700 32pt Cambria,Georgia,serif;position:absolute;left:.5in;top:.65in;width:9in}
+.dark h1{position:static;width:auto}.big{font-size:60pt!important}.sub{font-size:20pt;color:#FFB68A;margin-top:.2in}.by{font-size:14pt;margin-top:.6in}
+.tag{position:absolute;left:.5in;top:.3in;font-size:12pt;font-weight:700;color:#C2410C}
+.quote{position:absolute;left:.5in;top:1.45in;width:9in;font-size:18pt;font-style:italic;color:#475569}
+.box{position:absolute;top:2.2in;height:2.1in;border-radius:.12in;padding:.2in;display:flex;flex-direction:column;gap:.14in;font-size:18pt}
+.box b{font-size:13pt;color:#C2410C}.ask{left:.5in;width:4.35in;background:#FFF1E8}.try{left:5.15in;width:4.35in;background:#EAF2FB}
+code{font:700 16pt "Courier New",monospace}.try span{font-size:15pt}
+.how{position:absolute;left:.5in;top:4.6in;width:9in;font-size:15pt}
+.grid{position:absolute;left:.5in;top:1.6in;width:9in;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:repeat(7,.42in);grid-auto-flow:column;column-gap:.2in;font-size:16pt}
+.n{position:absolute;right:.4in;bottom:.2in;font-size:11pt;color:#94A3B8}
+@media screen{body{background:#E9EDF3;padding:24px 0}.slide{margin:0 auto 24px;box-shadow:0 4px 24px rgba(0,0,0,.15)}}
+</style></head><body>
+<section class="slide dark"><h1 class="big">ChefMate</h1><p class="sub">19 ways to search with Elasticsearch</p><p class="by">Nikunj Vadodariya · Senior Software Engineer, Hitachi</p></section>
+<section class="slide dark"><h1>Meet your founder</h1><p class="sub">One volunteer. One recipe app. One engineer.</p><div class="n">2</div></section>
+<section class="slide dark"><h1>Act 1: “People can’t find the recipe”</h1><p class="sub">10 minutes · searches 1–7</p><div class="n">3</div></section>
+<section class="slide"><div class="tag">Act 1</div><h1>1. Keyword</h1>
+<div class="quote">Founder: “I want a paneer recipe.”</div>
+<div class="box ask"><b>Ask the audience</b>What’s for dinner tonight?</div>
+<div class="box try"><b>Try it</b><code>paneer</code><span>Both paneer recipes appear</span></div>
+<div class="how"><b>How it works:</b> match query, ranked by BM25</div><div class="n">4</div></section>
+<section class="slide"><div class="tag">Act 1</div><h1>2. Search as you type</h1>
+<div class="quote">Founder: “My hands are messy, typing is slow.”</div>
+<div class="box ask"><b>Ask the audience</b>Shout the first 3 letters of a dish</div>
+<div class="box try"><b>Try it</b><code>pan</code><span>Paneer dishes appear mid-word</span></div>
+<div class="how"><b>How it works:</b> search_as_you_type field + bool_prefix</div><div class="n">5</div></section>
+<section class="slide"><div class="tag">Act 1</div><h1>3. Fuzzy</h1>
+<div class="quote">Founder: “People type “biriyani”.”</div>
+<div class="box ask"><b>Ask the audience</b>How do you spell it?</div>
+<div class="box try"><b>Try it</b><code>biriyani</code><span>Biryani recipes still appear</span></div>
+<div class="how"><b>How it works:</b> match with fuzziness AUTO</div><div class="n">6</div></section>
+<section class="slide"><div class="tag">Act 1</div><h1>4. Phrase</h1>
+<div class="quote">Founder: “Searching butter chicken shows any chicken with butter.”</div>
+<div class="box ask"><b>Ask the audience</b>Is that the same dish?</div>
+<div class="box try"><b>Try it</b><code>butter chicken</code><span>Only Butter Chicken</span></div>
+<div class="how"><b>How it works:</b> match_phrase: same words, same order</div><div class="n">7</div></section>
+<section class="slide"><div class="tag">Act 1</div><h1>5. Wildcard</h1>
+<div class="quote">Founder: “Was it parotta or paratha?”</div>
+<div class="box ask"><b>Ask the audience</b>Name a dish you can’t spell</div>
+<div class="box try"><b>Try it</b><code>par*t</code><span>Kerala Parotta and Aloo Paratha</span></div>
+<div class="how"><b>How it works:</b> wildcard query on a keyword sub-field</div><div class="n">8</div></section>
+<section class="slide"><div class="tag">Act 1</div><h1>6. Filtered</h1>
+<div class="quote">Founder: “I’m vegetarian and have 20 minutes.”</div>
+<div class="box ask"><b>Ask the audience</b>How much time do you have?</div>
+<div class="box try"><b>Try it</b><code>veg · 20 minutes</code><span>Only quick vegetarian recipes</span></div>
+<div class="how"><b>How it works:</b> bool query with term and range filters</div><div class="n">9</div></section>
+<section class="slide"><div class="tag">Act 1</div><h1>7. Geo distance</h1>
+<div class="quote">Founder: “Which home cook is near me?”</div>
+<div class="box ask"><b>Ask the audience</b>Where do you live?</div>
+<div class="box try"><b>Try it</b><code>within 3 km</code><span>Nearest cooks first, with distance</span></div>
+<div class="how"><b>How it works:</b> geo_point field + geo_distance</div><div class="n">10</div></section>
+<section class="slide dark"><h1>Act 2: “It doesn’t understand me”</h1><p class="sub">10 minutes · searches 8–12</p><div class="n">11</div></section>
+<section class="slide"><div class="tag">Act 2</div><h1>8. Semantic</h1>
+<div class="quote">Founder: “No recipe says “sick day”.”</div>
+<div class="box ask"><b>Ask the audience</b>What do you eat when you’re ill?</div>
+<div class="box try"><b>Try it</b><code>something light for a sick day</code><span>Khichdi and soup come first</span></div>
+<div class="how"><b>How it works:</b> embeddings in dense_vector + knn</div><div class="n">12</div></section>
+<section class="slide"><div class="tag">Act 2</div><h1>9. Hybrid</h1>
+<div class="quote">Founder: “I want exact words AND meaning.”</div>
+<div class="box ask"><b>Ask the audience</b>Would your child eat it?</div>
+<div class="box try"><b>Try it</b><code>paneer for kids</code><span>Paneer dishes rise to the top</span></div>
+<div class="how"><b>How it works:</b> keyword + semantic, merged by rank (RRF)</div><div class="n">13</div></section>
+<section class="slide"><div class="tag">Act 2 · Needs the 30-day trial</div><h1>10. Sparse (ELSER)</h1>
+<div class="quote">Founder: “Why did this recipe match?”</div>
+<div class="box ask"><b>Ask the audience</b>Guess words linked to “monsoon snack”</div>
+<div class="box try"><b>Try it</b><code>monsoon snack</code><span>Shows the related words it added</span></div>
+<div class="how"><b>How it works:</b> sparse_vector with the ELSER model</div><div class="n">14</div></section>
+<section class="slide"><div class="tag">Act 2 · Needs the 30-day trial</div><h1>11. semantic_text</h1>
+<div class="quote">Founder: “Managing vectors is too much work.”</div>
+<div class="box ask"><b>Ask the audience</b>Will you pay for simpler?</div>
+<div class="box try"><b>Try it</b><code>comfort food</code><span>Meaning search with no embedding code</span></div>
+<div class="how"><b>How it works:</b> semantic_text field + semantic query</div><div class="n">15</div></section>
+<section class="slide"><div class="tag">Act 2</div><h1>12. Reranking</h1>
+<div class="quote">Founder: “The best recipe is fifth.”</div>
+<div class="box ask"><b>Ask the audience</b>Rank the top three yourself</div>
+<div class="box try"><b>Try it</b><code>quick breakfast without frying</code><span>The order changes; old rank is shown</span></div>
+<div class="how"><b>How it works:</b> a cross-encoder re-scores the top results</div><div class="n">16</div></section>
+<section class="slide dark"><h1>Act 3: “Cooking isn’t only text”</h1><p class="sub">13 minutes · searches 13–19</p><div class="n">17</div></section>
+<section class="slide"><div class="tag">Act 3</div><h1>13. Text → image</h1>
+<div class="quote">Founder: “I know how it looks, not its name.”</div>
+<div class="box ask"><b>Ask the audience</b>Describe a dish without naming it</div>
+<div class="box try"><b>Try it</b><code>triangle shaped fried snack</code><span>A samosa photo comes first</span></div>
+<div class="how"><b>How it works:</b> CLIP vectors + knn</div><div class="n">18</div></section>
+<section class="slide"><div class="tag">Act 3</div><h1>14. Image → image</h1>
+<div class="quote">Founder: “I took a photo at a wedding.”</div>
+<div class="box ask"><b>Ask the audience</b>Who has a food photo?</div>
+<div class="box try"><b>Try it</b><code>(upload a photo)</code><span>Similar dishes</span></div>
+<div class="how"><b>How it works:</b> CLIP vector of the photo + knn</div><div class="n">19</div></section>
+<section class="slide"><div class="tag">Act 3</div><h1>15. Image + text</h1>
+<div class="quote">Founder: “Like this, but different.”</div>
+<div class="box ask"><b>Ask the audience</b>What would you change?</div>
+<div class="box try"><b>Try it</b><code>photo + “with red gravy”</code><span>Results lean toward both</span></div>
+<div class="how"><b>How it works:</b> image vector + text vector, then knn</div><div class="n">20</div></section>
+<section class="slide"><div class="tag">Act 3</div><h1>16. Voice notes</h1>
+<div class="quote">Founder: “Grandma sends voice notes.”</div>
+<div class="box ask"><b>Ask the audience</b>Share your mum’s best tip</div>
+<div class="box try"><b>Try it</b><code>secret tip</code><span>Finds the voice note and the moment</span></div>
+<div class="how"><b>How it works:</b> Whisper transcript → keyword + semantic</div><div class="n">21</div></section>
+<section class="slide"><div class="tag">Act 3</div><h1>17. By sound</h1>
+<div class="quote">Founder: “What’s that sound in the kitchen?”</div>
+<div class="box ask"><b>Ask the audience</b>Whistle or sizzle?</div>
+<div class="box try"><b>Try it</b><code>pressure cooker whistle</code><span>Khichdi pot comes first</span></div>
+<div class="how"><b>How it works:</b> CLAP audio vectors + knn</div><div class="n">22</div></section>
+<section class="slide"><div class="tag">Act 3</div><h1>18. Video: what’s shown</h1>
+<div class="quote">Founder: “Show me how to roll it.”</div>
+<div class="box ask"><b>Ask the audience</b>Who can roll a round roti?</div>
+<div class="box try"><b>Try it</b><code>rolling flatbread</code><span>Video jumps to that moment</span></div>
+<div class="how"><b>How it works:</b> a frame every 3 s → CLIP → knn</div><div class="n">23</div></section>
+<section class="slide"><div class="tag">Act 3</div><h1>19. Video: what’s said</h1>
+<div class="quote">Founder: “When does the chef add salt?”</div>
+<div class="box ask"><b>Ask the audience</b>When do you add salt?</div>
+<div class="box try"><b>Try it</b><code>add salt</code><span>Video jumps to where it is said</span></div>
+<div class="how"><b>How it works:</b> Whisper timestamps → keyword + semantic</div><div class="n">24</div></section>
+<section class="slide"><h1>19 searches, one product</h1><div class="grid"><div>1. Keyword</div><div>2. Search as you type</div><div>3. Fuzzy</div><div>4. Phrase</div><div>5. Wildcard</div><div>6. Filtered</div><div>7. Geo distance</div><div>8. Semantic</div><div>9. Hybrid</div><div>10. Sparse (ELSER)</div><div>11. semantic_text</div><div>12. Reranking</div><div>13. Text → image</div><div>14. Image → image</div><div>15. Image + text</div><div>16. Voice notes</div><div>17. By sound</div><div>18. Video: what’s shown</div><div>19. Video: what’s said</div></div><div class="n">25</div></section>
+<section class="slide dark"><h1>Launch day</h1><p class="sub">You name the problem, the audience names the search</p><div class="n">26</div></section>
+</body></html>

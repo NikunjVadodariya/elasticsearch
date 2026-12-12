@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChefMate — 19 searches</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#F6F7FB;color:#1A202C;display:flex;height:100vh}
+nav{width:250px;background:#10243E;color:#fff;overflow-y:auto;padding:16px 10px;flex-shrink:0}
+nav h1{font-size:20px;padding:0 8px 8px}nav h2{font-size:11px;text-transform:uppercase;color:#8FA3BF;margin:14px 8px 4px}
+nav button{display:block;width:100%;text-align:left;background:none;border:0;color:#DCE4F0;padding:7px 8px;border-radius:6px;cursor:pointer;font-size:13px}
+nav button.on{background:#E8590C;color:#fff}
+main{flex:1;overflow-y:auto;padding:24px}
+.problem{color:#64748B;font-style:italic;margin:4px 0 14px}
+form{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;align-items:center}
+input,select{padding:10px;border:1px solid #D8DEE9;border-radius:8px;font-size:14px}
+#q{flex:1;min-width:220px}
+.go{background:#E8590C;color:#fff;border:0;border-radius:8px;padding:10px 20px;font-weight:600;cursor:pointer}
+.card{background:#fff;border-radius:12px;padding:14px 16px;margin-bottom:10px;box-shadow:0 1px 6px rgba(0,0,0,.06)}
+.meta{font-size:12px;color:#64748B;margin:4px 0}.note{font-size:12px;color:#0F766E}
+.card h3{font-size:16px}.counts{font-size:12px;color:#0F766E;margin:4px 0 8px}
+.up{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.up .go{padding:8px 14px}
+.msg{font-size:13px;color:#0F766E}.err{color:#B91C1C}
+nav .browse{background:#1B3A63;margin-bottom:6px}
+img,video{max-width:260px;border-radius:8px;margin-top:8px;display:block}audio{margin-top:8px}
+</style></head><body>
+<nav><h1>🍲 ChefMate</h1><button class="browse" id="browseBtn">📋 Browse recipes &amp; upload</button><div id="menu"></div></nav>
+<main>
+  <h2 id="title"></h2><div class="problem" id="problem"></div>
+  <form id="form">
+    <input id="q" autocomplete="off">
+    <input id="file" type="file">
+    <select id="diet"><option value="">Any diet</option><option>veg</option><option>non-veg</option></select>
+    <input id="max_minutes" type="number" min="1" placeholder="Max minutes">
+    <input id="km" type="number" min="1" value="10" title="Radius in km">
+    <input id="lat" value="23.0225" size="9" title="Latitude"><input id="lon" value="72.5714" size="9" title="Longitude">
+    <button type="button" class="go" id="here">Use my location</button>
+    <button class="go">Search</button>
+  </form>
+  <div id="results"></div>
+  <section id="browse" hidden><h2>Recipes</h2><div class="problem">Attach a photo, voice note, sound or video, then try the searches.</div><div id="recipes"></div></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let current, timer, seq = 0;
+
+function show(s) {
+  current = s; seq++;
+  $('browse').hidden = true;
+  ['title','problem','form','results'].forEach(i => $(i).hidden = false); $('browseBtn').classList.remove('on');
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.key === s.key));
+  $('title').textContent = `${s.num}. ${s.label}`;
+  $('problem').textContent = `“${s.problem}”` + (s.needs.includes('ml') ? '  (needs the ML setup)' : '');
+  const has = (...n) => n.some(x => s.needs.includes(x));
+  $('q').hidden = !has('q', 'q?'); $('file').hidden = !has('file', 'file?');
+  $('file').accept = s.key === 'by-sound' ? 'audio/*' : 'image/*';
+  $('diet').hidden = $('max_minutes').hidden = !has('filters');
+  ['km', 'lat', 'lon', 'here'].forEach(i => $(i).hidden = !has('geo'));
+  $('q').value = s.example; $('file').value = ''; $('q').placeholder = 'Search…'; $('results').innerHTML = '';
+}
+
+async function run() {
+  const mine = ++seq, body = new FormData();
+  ['q', 'diet', 'max_minutes', 'km', 'lat', 'lon'].forEach(i => body.append(i, $(i).value));
+  if ($('file').files[0]) body.append('file', $('file').files[0]);
+  $('results').innerHTML = 'Searching… (the first image or audio search downloads a model)';
+  try {
+    const res = await fetch(`/search/${current.key}`, { method: 'POST', body });
+    const data = await res.json().catch(() => ({ detail: 'Server error, check the terminal.' }));
+    if (mine !== seq) return;
+    if (!res.ok) throw new Error(data.detail);
+    $('results').innerHTML = data.results.map(card).join('') || 'No results.';
+    document.querySelectorAll('[data-start]').forEach(el =>
+      el.addEventListener('loadedmetadata', () => el.currentTime = +el.dataset.start));
+  } catch (e) { if (mine === seq) $('results').innerHTML = esc(e.message); }
+}
+
+function card(r) {
+  const m = r.media; let player = '';
+  if (m) {
+    const url = esc(m.url), start = +m.start || 0;
+    if (m.kind === 'image') player = `<img src="${url}" alt="${esc(r.title)}">`;
+    else if (m.kind === 'frame' || m.kind === 'video_speech') player = `<video controls src="${url}" data-start="${start}"></video>`;
+    else player = `<audio controls src="${url}" data-start="${start}"></audio>`;
+    if (m.start != null) player += `<div class="note">at ${start.toFixed(0)}s ${m.text ? '— “' + esc(m.text) + '”' : ''}</div>`;
+  }
+  return `<div class="card"><b>${esc(r.title)}</b>
+    <div class="meta">${esc(r.cook)} · ${esc(r.diet)} · ${esc(r.minutes)} min · score ${(+r.score || 0).toFixed(3)}</div>
+    <div>${esc(r.description)}</div>${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}${player}</div>`;
+}
+
+const KINDS = { image: ['Photo', 'image/*'], voice: ['Voice note', 'audio/*,video/*'], sound: ['Sound', 'audio/*'], video: ['Video', 'video/*'] };
+const LABELS = { photos: 'photos', voice_notes: 'voice notes', sounds: 'sounds', videos: 'videos' };
+
+async function browse() {
+  seq++;
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('on'));
+  $('browseBtn').classList.add('on');
+  ['title', 'problem', 'form', 'results'].forEach(i => $(i).hidden = true);
+  $('browse').hidden = false;
+  const list = await (await fetch('/recipes')).json();
+  $('recipes').innerHTML = list.map(r => {
+    const counts = Object.entries(r.media).map(([k, n]) => `${n} ${LABELS[k]}`).join(' · ') || 'no media yet';
+    return `<div class="card" data-id="${esc(r.id)}"><h3>${esc(r.title)}</h3>
+      <div class="meta">${esc(r.cook)} · ${esc(r.diet)} · ${esc(r.minutes)} min</div>
+      <div class="counts">${esc(counts)}</div>
+      <div class="up"><select>${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select>
+        <input type="file"><button class="go" type="button">Upload</button><span class="msg"></span></div></div>`;
+  }).join('');
+  document.querySelectorAll('#recipes .card').forEach(card => {
+    const sel = card.querySelector('select'), file = card.querySelector('input'), msg = card.querySelector('.msg');
+    sel.onchange = () => file.accept = KINDS[sel.value][1]; sel.onchange();
+    card.querySelector('button').onclick = async () => {
+      if (!file.files[0]) { msg.className = 'msg err'; msg.textContent = 'Choose a file first.'; return; }
+      msg.className = 'msg'; msg.textContent = 'Processing… videos can take a minute.';
+      const body = new FormData(); body.append('kind', sel.value); body.append('file', file.files[0]);
+      const res = await fetch(`/recipes/${card.dataset.id}/media`, { method: 'POST', body });
+      const data = await res.json().catch(() => ({ detail: 'Server error, check the terminal.' }));
+      if (!res.ok) { msg.className = 'msg err'; msg.textContent = data.detail; return; }
+      msg.textContent = 'Added. Now try a search.';
+      const counts = await (await fetch('/recipes')).json();
+      const mine = counts.find(x => x.id === card.dataset.id);
+      card.querySelector('.counts').textContent = Object.entries(mine.media).map(([k, n]) => `${n} ${LABELS[k]}`).join(' · ');
+      file.value = '';
+    };
+  });
+}
+$('browseBtn').onclick = browse;
+
+$('form').addEventListener('submit', e => { e.preventDefault(); clearTimeout(timer); run(); });
+$('q').addEventListener('input', () => {           // search on every keystroke for #2
+  if (current.key !== 'as-you-type') return;
+  clearTimeout(timer); timer = setTimeout(() => $('q').value.trim() && run(), 150);
+});
+$('here').onclick = () => navigator.geolocation.getCurrentPosition(
+  p => { $('lat').value = p.coords.latitude; $('lon').value = p.coords.longitude; },
+  () => alert('Location not available'));
+
+fetch('/searches').then(r => r.json()).then(list => {
+  let act = '';
+  list.forEach(s => {
+    if (s.act !== act) $('menu').insertAdjacentHTML('beforeend', `<h2>${esc(act = s.act)}</h2>`);
+    const b = document.createElement('button');
+    b.dataset.key = s.key; b.textContent = `${s.num}. ${s.label}`; b.onclick = () => show(s);
+    $('menu').appendChild(b);
+  });
+  show(list[0]);
+});
+</script></body></html>
