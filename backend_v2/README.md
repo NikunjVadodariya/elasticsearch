@@ -24,6 +24,12 @@ Step 4 above downloads openly licensed photos, sounds and videos from Wikimedia 
 Authors and licenses are listed in `sample_media/CREDITS.md`. To add your own, name each file after a
 recipe id from `seed.py` (add -2, -3 for more), e.g. `sample_media/images/puri-bhaji-3.jpg`.
 
+## Live upload (during the talk)
+Open http://localhost:8001 and click **Browse recipes & upload** (or go to `/#browse`). Pick a recipe, choose
+Photo / Voice note / Sound / Video, select a file and click Upload. It is searchable as soon as it says "Added".
+Photos and sounds take about a second, voice notes a few seconds, videos up to a minute.
+Uploaded files are kept in `uploads/`; `reset.py` clears that folder.
+
 ## Reset
     python reset.py          # deletes ALL non-system indices on the LOCAL server, then runs setup
     python seed.py

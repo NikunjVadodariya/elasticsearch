@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ChefMate — 19 searches</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
+*{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
 body{font-family:Inter,system-ui,sans-serif;background:#F6F7FB;color:#1A202C;display:flex;height:100vh}
 nav{width:250px;background:#10243E;color:#fff;overflow-y:auto;padding:16px 10px;flex-shrink:0}
 nav h1{font-size:20px;padding:0 8px 8px}nav h2{font-size:11px;text-transform:uppercase;color:#8FA3BF;margin:14px 8px 4px}
@@ -18,6 +18,9 @@ input,select{padding:10px;border:1px solid #D8DEE9;border-radius:8px;font-size:1
 .meta{font-size:12px;color:#64748B;margin:4px 0}.note{font-size:12px;color:#0F766E}
 .card h3{font-size:16px}.counts{font-size:12px;color:#0F766E;margin:4px 0 8px}
 .up{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.up .go{padding:8px 14px}
+.card p{margin:6px 0}.mt{margin-top:10px}.mt>b{display:block;font-size:12px;color:#64748B;text-transform:uppercase}
+.photos{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}.photos img{width:150px;height:110px;object-fit:cover;margin:0}
+.said{font-size:13px;color:#475569;font-style:italic;margin-top:4px;max-width:520px;max-height:4.2em;overflow-y:auto}.card a{color:#E8590C}
 .msg{font-size:13px;color:#0F766E}.err{color:#B91C1C}
 nav .browse{background:#1B3A63;margin-bottom:6px}
 img,video{max-width:260px;border-radius:8px;margin-top:8px;display:block}audio{margin-top:8px}
@@ -89,7 +92,47 @@ function card(r) {
 }
 
 const KINDS = { image: ['Photo', 'image/*'], voice: ['Voice note', 'audio/*,video/*'], sound: ['Sound', 'audio/*'], video: ['Video', 'video/*'] };
-const LABELS = { photos: 'photos', voice_notes: 'voice notes', sounds: 'sounds', videos: 'videos' };
+
+function summary(m) {
+  const part = (n, one, many) => n ? `${n} ${n === 1 ? one : many}` : '';
+  return [part(m.photos.length, 'photo', 'photos'), part(m.videos.length, 'video', 'videos'),
+          part(m.voice_notes.length, 'voice note', 'voice notes'), part(m.sounds.length, 'sound', 'sounds')]
+    .filter(Boolean).join(' · ') || 'no media yet';
+}
+
+function recipeCard(r) {
+  const m = r.media, map = `https://www.openstreetmap.org/?mlat=${+r.location.lat}&mlon=${+r.location.lon}#map=13/${+r.location.lat}/${+r.location.lon}`;
+  const block = (title, html) => html ? `<div class="mt"><b>${title}</b>${html}</div>` : '';
+  return `<div class="card" data-id="${esc(r.id)}"><h3>${esc(r.title)}</h3>
+    <div class="meta">${esc(r.cook)} · ${esc(r.diet)} · ${esc(r.minutes)} min</div>
+    <p>${esc(r.description)}</p>
+    <div class="meta"><b>Ingredients:</b> ${esc(r.ingredients)}</div>
+    <div class="meta"><b>Location:</b> ${(+r.location.lat).toFixed(4)}, ${(+r.location.lon).toFixed(4)} · <a href="${map}" target="_blank" rel="noopener">view on map</a></div>
+    <div class="counts">${esc(summary(m))}</div>
+    ${block('Photos', `<div class="photos">${m.photos.map(u => `<img loading="lazy" src="${esc(u)}" alt="${esc(r.title)}">`).join('')}</div>`.replace('<div class="photos"></div>', ''))}
+    ${block('Videos', m.videos.map(v => `<video controls preload="none" src="${esc(v.url)}"></video>${v.text ? `<div class="said">“${esc(v.text)}”</div>` : ''}`).join(''))}
+    ${block('Voice notes', m.voice_notes.map(v => `<audio controls preload="none" src="${esc(v.url)}"></audio>${v.text ? `<div class="said">“${esc(v.text)}”</div>` : ''}`).join(''))}
+    ${block('Sounds', m.sounds.map(u => `<audio controls preload="none" src="${esc(u)}"></audio>`).join(''))}
+    <div class="up"><select>${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select>
+      <input type="file"><button class="go" type="button">Upload</button><span class="msg"></span></div></div>`;
+}
+
+function bindCard(card) {
+  const sel = card.querySelector('select'), file = card.querySelector('input'), msg = card.querySelector('.msg');
+  sel.onchange = () => file.accept = KINDS[sel.value][1]; sel.onchange();
+  card.querySelector('button').onclick = async () => {
+    if (!file.files[0]) { msg.className = 'msg err'; msg.textContent = 'Choose a file first.'; return; }
+    msg.className = 'msg'; msg.textContent = 'Processing… videos can take a minute.';
+    const body = new FormData(); body.append('kind', sel.value); body.append('file', file.files[0]);
+    const res = await fetch(`/recipes/${card.dataset.id}/media`, { method: 'POST', body });
+    const data = await res.json().catch(() => ({ detail: 'Server error, check the terminal.' }));
+    if (!res.ok) { msg.className = 'msg err'; msg.textContent = data.detail; return; }
+    const fresh = (await (await fetch('/recipes')).json()).find(x => x.id === card.dataset.id);
+    card.outerHTML = recipeCard(fresh);                       // show the new file right away
+    const next = document.querySelector(`#recipes .card[data-id="${fresh.id}"]`);
+    bindCard(next); next.querySelector('.msg').textContent = 'Added. Now try a search.';
+  };
+}
 
 async function browse() {
   seq++;
@@ -97,32 +140,10 @@ async function browse() {
   $('browseBtn').classList.add('on');
   ['title', 'problem', 'form', 'results'].forEach(i => $(i).hidden = true);
   $('browse').hidden = false;
+  $('recipes').textContent = 'Loading…';
   const list = await (await fetch('/recipes')).json();
-  $('recipes').innerHTML = list.map(r => {
-    const counts = Object.entries(r.media).map(([k, n]) => `${n} ${LABELS[k]}`).join(' · ') || 'no media yet';
-    return `<div class="card" data-id="${esc(r.id)}"><h3>${esc(r.title)}</h3>
-      <div class="meta">${esc(r.cook)} · ${esc(r.diet)} · ${esc(r.minutes)} min</div>
-      <div class="counts">${esc(counts)}</div>
-      <div class="up"><select>${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select>
-        <input type="file"><button class="go" type="button">Upload</button><span class="msg"></span></div></div>`;
-  }).join('');
-  document.querySelectorAll('#recipes .card').forEach(card => {
-    const sel = card.querySelector('select'), file = card.querySelector('input'), msg = card.querySelector('.msg');
-    sel.onchange = () => file.accept = KINDS[sel.value][1]; sel.onchange();
-    card.querySelector('button').onclick = async () => {
-      if (!file.files[0]) { msg.className = 'msg err'; msg.textContent = 'Choose a file first.'; return; }
-      msg.className = 'msg'; msg.textContent = 'Processing… videos can take a minute.';
-      const body = new FormData(); body.append('kind', sel.value); body.append('file', file.files[0]);
-      const res = await fetch(`/recipes/${card.dataset.id}/media`, { method: 'POST', body });
-      const data = await res.json().catch(() => ({ detail: 'Server error, check the terminal.' }));
-      if (!res.ok) { msg.className = 'msg err'; msg.textContent = data.detail; return; }
-      msg.textContent = 'Added. Now try a search.';
-      const counts = await (await fetch('/recipes')).json();
-      const mine = counts.find(x => x.id === card.dataset.id);
-      card.querySelector('.counts').textContent = Object.entries(mine.media).map(([k, n]) => `${n} ${LABELS[k]}`).join(' · ');
-      file.value = '';
-    };
-  });
+  $('recipes').innerHTML = list.map(recipeCard).join('');
+  document.querySelectorAll('#recipes .card').forEach(bindCard);
 }
 $('browseBtn').onclick = browse;
 
@@ -144,5 +165,6 @@ fetch('/searches').then(r => r.json()).then(list => {
     $('menu').appendChild(b);
   });
   show(list[0]);
+  if (location.hash === '#browse') browse();   // http://localhost:8001/#browse opens the recipe list
 });
 </script></body></html>

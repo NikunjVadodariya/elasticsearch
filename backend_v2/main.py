@@ -47,17 +47,34 @@ def searches():
 
 @app.get("/recipes")
 def recipes():
-    """All recipes, each with a count of the media attached to it."""
+    """Every recipe with all of its media: photos, sounds, voice notes (with words) and videos."""
     res = es.search(index=RECIPES_INDEX, size=100, source_excludes=["embedding", "title_sayt"],
                     sort=[{"title.raw": "asc"}])
-    agg = es.search(index=MEDIA_INDEX, size=0, aggs={"r": {
-        "terms": {"field": "recipe_id", "size": 200},
-        "aggs": {"k": {"terms": {"field": "kind"}, "aggs": {"files": {"cardinality": {"field": "url"}}}}}}})
-    names = {"image": "photos", "sound": "sounds", "speech": "voice_notes", "frame": "videos"}
-    counts = {}
-    for b in agg["aggregations"]["r"]["buckets"]:
-        counts[b["key"]] = {names[k["key"]]: k["files"]["value"] for k in b["k"]["buckets"] if k["key"] in names}
-    return [{"id": h["_id"], **h["_source"], "media": counts.get(h["_id"], {})} for h in res["hits"]["hits"]]
+    docs = es.search(index=MEDIA_INDEX, size=5000, sort=[{"start_sec": {"order": "asc", "missing": "_first"}}],
+                     source_includes=["recipe_id", "kind", "url", "start_sec", "transcript"])["hits"]["hits"]
+    media = {}
+    for d in docs:
+        m = d["_source"]
+        box = media.setdefault(m["recipe_id"], {"photos": [], "sounds": [], "voice_notes": {}, "videos": {}})
+        if m["kind"] == "image":
+            box["photos"].append(m["url"])
+        elif m["kind"] == "sound":
+            box["sounds"].append(m["url"])
+        elif m["kind"] == "speech":
+            box["voice_notes"].setdefault(m["url"], []).append(m.get("transcript", ""))
+        elif m["kind"] == "frame":
+            box["videos"].setdefault(m["url"], [])
+        elif m["kind"] == "video_speech":
+            box["videos"].setdefault(m["url"], []).append(m.get("transcript", ""))
+    out = []
+    for h in res["hits"]["hits"]:
+        box = media.get(h["_id"], {"photos": [], "sounds": [], "voice_notes": {}, "videos": {}})
+        out.append({"id": h["_id"], **h["_source"], "media": {
+            "photos": box["photos"], "sounds": box["sounds"],
+            "voice_notes": [{"url": u, "text": " ".join(t)} for u, t in box["voice_notes"].items()],
+            "videos": [{"url": u, "text": " ".join(t)} for u, t in box["videos"].items()],
+        }})
+    return out
 
 
 def _save(upload: UploadFile, folder: Path) -> Path:
